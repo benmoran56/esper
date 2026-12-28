@@ -676,6 +676,91 @@ def test_processor_priority():
     assert order == ['A', 'B']
 
 
+def test_processor_priority_from_class():
+    """
+    Verify that a priority declared on a Processor class is used by default.
+
+    This test adds three processors without passing a priority. Two of
+    them declare one on their class (A has 10, B has 5), and the third
+    one doesn't, so it has the default priority of 0. It then confirms
+    that they keep those priorities, and are executed in that order.
+    """
+
+    class PriorityProcessorA(esper.Processor):
+        priority = 10
+
+        def process(self, order_list):
+            order_list.append('A')
+
+    class PriorityProcessorB(esper.Processor):
+        priority = 5
+
+        def process(self, order_list):
+            order_list.append('B')
+
+    class DefaultPriorityProcessor(esper.Processor):
+
+        def process(self, order_list):
+            order_list.append('default')
+
+    proc_default = DefaultPriorityProcessor()
+    proc_b = PriorityProcessorB()
+    proc_a = PriorityProcessorA()
+
+    esper.add_processor(proc_default)
+    esper.add_processor(proc_b)
+    esper.add_processor(proc_a)
+
+    assert proc_a.priority == 10
+    assert proc_b.priority == 5
+    assert proc_default.priority == 0
+
+    order = []
+    esper.process(order)
+
+    assert order == ['A', 'B', 'default']
+
+
+def test_processor_priority_argument_overrides_class():
+    """
+    Verify that a priority passed to `add_processor` wins over the class.
+
+    This test adds two processors that declare a priority on their class
+    (A has 10, B has 5), but passes a different one for each of them. That
+    includes an explicit priority of 0, which must not be mistaken for
+    "no priority given". It then confirms that the passed priorities
+    decide the order of execution, and that the classes are unchanged.
+    """
+
+    class PriorityProcessorA(esper.Processor):
+        priority = 10
+
+        def process(self, order_list):
+            order_list.append('A')
+
+    class PriorityProcessorB(esper.Processor):
+        priority = 5
+
+        def process(self, order_list):
+            order_list.append('B')
+
+    proc_a = PriorityProcessorA()
+    proc_b = PriorityProcessorB()
+
+    esper.add_processor(proc_a, priority=0)
+    esper.add_processor(proc_b, priority=20)
+
+    assert proc_a.priority == 0
+    assert proc_b.priority == 20
+    assert PriorityProcessorA.priority == 10
+    assert PriorityProcessorB.priority == 5
+
+    order = []
+    esper.process(order)
+
+    assert order == ['B', 'A']
+
+
 def test_weak_reference_handler_removal():
     """
     Verify that event handlers are automatically unregistered when garbage collected.

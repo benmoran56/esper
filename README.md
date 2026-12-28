@@ -187,6 +187,13 @@ All Processors are priority "0" by default::
     # or just add them in one line: 
     esper.add_processor(SomeProcessor())
 
+A Processor class can also declare its own priority, which is used when you don't pass one::
+
+    class MovementProcessor(esper.Processor):
+        priority = 3
+
+    esper.add_processor(MovementProcessor())
+
 
 Executing all Processors is done with a single call to `esper.process()`. This will call the
 `process` method on all assigned Processors, in order of their priority. This is usually called

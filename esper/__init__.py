@@ -120,6 +120,13 @@ class Processor:
         def process(self):
             for ent, (rend, vel) in esper.get_components(Renderable, Velocity):
                 your_code_here()
+
+    Processors with a higher ``priority`` are called first. You can set
+    it on your class, or pass it to :py:func:`esper.add_processor`, which
+    takes precedence::
+
+        class MyProcessor(esper.Processor):
+            priority = 10
     """
 
     priority = 0
@@ -270,16 +277,21 @@ def clear_database() -> None:
     _clear_cache_now()
 
 
-def add_processor(processor_instance: Processor, priority: int = 0) -> None:
+def add_processor(processor_instance: Processor, priority: int | None = None) -> None:
     """Add a Processor instance to the current World.
 
     Add a Processor instance to the world (subclass of
     :py:class:`esper.Processor`), with optional priority.
 
+    If no priority is given, the Processor's own ``priority``
+    attribute is used. This is 0, unless the Processor sets it
+    to something else.
+
     When the :py:func:`esper.World.process` function is called,
     Processors with higher priority will be called first.
     """
-    processor_instance.priority = priority
+    if priority is not None:
+        processor_instance.priority = priority
     _processors.append(processor_instance)
     _processors.sort(key=lambda proc: proc.priority, reverse=True)
     _processors_dict[type(processor_instance)] = processor_instance
