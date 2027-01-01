@@ -22,7 +22,7 @@ from math import inf
 
 from itertools import count as _count
 
-__version__ = version = '3.9'
+__version__ = version = '3.10'
 
 
 ###################
@@ -62,7 +62,12 @@ def set_handler(name: str, func: _Callable[..., None]) -> None:
     After registering a function (or method), it will receive all
     events that are dispatched by the specified name.
 
-    .. note:: A weak reference is kept to the passed function,
+    .. note::
+        A weak reference is kept to the passed function, so the handler
+        will be pruned automatically once it is garbage collected.
+        Bound methods of classes can also be used as handlers; in that
+        case the handler stays registered only for as long as the class
+        instance is alive.
     """
     if name not in event_registry:
         event_registry[name] = set()
@@ -173,10 +178,11 @@ def list_worlds() -> list[str]:
 def delete_world(name: str) -> None:
     """Delete a World context.
 
-    This will completely delete the World, including all entities
-    that are contained within it.
+    This will completely delete the World, including all entities,
+    components, and event handlers that are contained within it.
 
-    Raises `PermissionError` if you attempt to delete the currently
+    Raises a KeyError if the given World does not exist, or a
+    PermissionError if you attempt to delete the currently
     active World context.
     """
     if _current_world == name:
@@ -270,16 +276,16 @@ def clear_database() -> None:
     _clear_cache_now()
 
 
-def add_processor(processor_instance: Processor, priority: int = 0) -> None:
+def add_processor(processor_instance: Processor, priority: int | None = None) -> None:
     """Add a Processor instance to the current World.
 
     Add a Processor instance to the world (subclass of
     :py:class:`esper.Processor`), with optional priority.
 
-    When the :py:func:`esper.World.process` function is called,
+    When the :py:func:`esper.process` function is called,
     Processors with higher priority will be called first.
     """
-    processor_instance.priority = priority
+    processor_instance.priority = priority or processor_instance.priority
     _processors.append(processor_instance)
     _processors.sort(key=lambda proc: proc.priority, reverse=True)
     _processors_dict[type(processor_instance)] = processor_instance
@@ -291,14 +297,14 @@ def remove_processor(processor_type: type[Processor]) -> None:
     Make sure to provide the class itself, **not** an instance. For example::
 
         # OK:
-        self.world.remove_processor(MyProcessor)
+        esper.remove_processor(MyProcessor)
 
         # NG:
-        self.world.remove_processor(my_processor_instance)
+        esper.remove_processor(my_processor_instance)
 
     """
     processor = _processors_dict.pop(processor_type, None)
-    if processor:
+    if processor is not None:
         _processors.remove(processor)
 
 
@@ -406,12 +412,18 @@ def components_for_entity(entity: int) -> tuple[_C, ...]:
 
 
 def has_component(entity: int, component_type: type[_C]) -> bool:
-    """Check if an Entity has a specific Component type."""
+    """Check if an Entity has a specific Component type.
+
+    Raises a KeyError if the given Entity does not exist in the database.
+    """
     return component_type in _entities[entity]
 
 
 def has_components(entity: int, *component_types: type[_C]) -> bool:
-    """Check if an Entity has all the specified Component types."""
+    """Check if an Entity has all the specified Component types.
+
+    Raises a KeyError if the given Entity does not exist in the database.
+    """
     entity_comps = _entities[entity]
     return all(comp_type in entity_comps for comp_type in component_types)
 
@@ -460,7 +472,9 @@ def try_remove_component(entity: int, component_type: type[_C]) -> _C | None:
     """Try to remove a Component instance from an Entity, by type.
 
     This operation is similar to :py:func:`esper.remove_component`, but
-    will NOT raise an exception if the Component does not exist.
+    will NOT raise an exception if the Entity or Component does not
+    exist. Returns the removed Component instance, or None if there
+    was nothing to remove.
     """
     if comp_set := _components.get(component_type):
         comp_set.discard(entity)
@@ -581,6 +595,9 @@ def try_component(entity: int, component_type: type[_C]) -> _C | None:
     or None if it does not. This allows a way to access optional Components
     that may or may not exist, without having to first query if the Entity
     has the Component type.
+
+    This function will NOT raise an exception if the Entity does not
+    exist; it simply returns None.
     """
     entity_comps = _entities.get(entity)
     if entity_comps and component_type in entity_comps:
@@ -610,6 +627,9 @@ def try_components(entity: int, *component_types: type[_C]) -> tuple[_C, ...] | 
     or None if they do not. This allows a way to access optional Components
     that may or may not exist, without first having to query if the Entity
     has the Component types.
+
+    This function will NOT raise an exception if the Entity does not
+    exist; it simply returns None.
     """
     entity_comps = _entities.get(entity)
     if entity_comps and all(comp_type in entity_comps for comp_type in component_types):
@@ -624,6 +644,10 @@ def clear_dead_entities() -> None:
     :py:func:`esper.add_processor` and :py:func:`esper.process`. If you are
     calling your processors manually, this function should be called in
     your main loop after calling all processors.
+
+    Entities that were marked for deletion with :py:func:`esper.delete_entity`
+    (without ``immediate=True``) are removed from the database, and any
+    cached query results are invalidated.
     """
     # In the interest of performance, this function duplicates code from the
     # `delete_entity` function. If that function is changed, those changes should
