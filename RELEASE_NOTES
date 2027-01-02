@@ -1,5 +1,5 @@
 esper 3.10
-=========
+==========
 Maintenance release
 - Privatize the Processor.priority attribute, as it's not intended to be used by subclasses.
 - Minor docstring fixes.

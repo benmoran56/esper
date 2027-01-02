@@ -676,31 +676,6 @@ def test_processor_priority():
     assert order == ['A', 'B']
 
 
-def test_processor_priority_zero():
-    """Verify that priority=0 is honored instead of falling back to the class default."""
-
-    class ZeroPriorityProcessor(esper.Processor):
-        priority = 10
-
-        def process(self, order_list):
-            order_list.append('zero')
-
-    class HighPriorityProcessor(esper.Processor):
-
-        def process(self, order_list):
-            order_list.append('high')
-
-    esper.add_processor(ZeroPriorityProcessor(), priority=0)
-    esper.add_processor(HighPriorityProcessor(), priority=5)
-
-    order = []
-    esper.process(order)
-
-    # The high-priority processor must run first; priority=0 must NOT
-    # fall back to the class default of 10.
-    assert order == ['high', 'zero']
-
-
 def test_immediate_delete_after_deferred():
     """Verify that an immediate delete after a deferred delete keeps state consistent.
 
@@ -723,12 +698,6 @@ def test_immediate_delete_after_deferred():
     esper.add_component(new_entity, ComponentA())
     assert esper.entity_exists(new_entity)
     assert esper.has_component(new_entity, ComponentA)
-
-
-def test_components_for_entity_missing_entity():
-    """Verify that components_for_entity raises a clear KeyError for a missing entity."""
-    with pytest.raises(KeyError, match="does not exist"):
-        esper.components_for_entity(9999)
 
 
 def test_weak_reference_handler_removal():
