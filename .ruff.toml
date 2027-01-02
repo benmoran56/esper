@@ -1,2 +1,12 @@
-lint.select = ["F", "E", "W", "C90", "B", "A", "C4", "G", "T20", "PT", "SLF", "TCH", "RET", "N", "ARG"]
-lint.ignore = ["E501"]
+# Project line limit is 120 characters. E501 is enabled so that lines over
+# 120 characters are flagged; lines under 120 characters must not be wrapped.
+
+line-length = 120
+
+[lint]
+select = ["F", "E", "W", "C90", "B", "A", "C4", "G", "T20", "PT", "SLF", "TCH", "RET", "N", "ARG", "UP"]
+ignore = ["E502", "E731"]
+
+[lint.per-file-ignores]
+"tests/*" = ["SLF001", "T201"]
+"esper/__init__.py" = ["C901"]

@@ -4,6 +4,7 @@ More information is available at https://github.com/benmoran56/esper
 """
 from __future__ import annotations
 
+import abc as _abc
 import time as _time
 
 from types import MethodType as _MethodType
@@ -105,7 +106,7 @@ _C3 = _TypeVar('_C3')
 _C4 = _TypeVar('_C4')
 
 
-class Processor:
+class Processor(_abc.ABC):
     """Base class for all Processors to inherit from.
 
     Processor instances must define a :py:meth:`process` method, but you are
@@ -127,8 +128,9 @@ class Processor:
                 your_code_here()
     """
 
-    priority = 0
+    _priority: int
 
+    @_abc.abstractmethod
     def process(self, *args: _Any, **kwargs: _Any) -> None:
         raise NotImplementedError
 
@@ -276,18 +278,17 @@ def clear_database() -> None:
     _clear_cache_now()
 
 
-def add_processor(processor_instance: Processor, priority: int | None = None) -> None:
-    """Add a Processor instance to the current World.
+def add_processor(processor_instance: Processor, priority: int = 0) -> None:
+    """Add a Processor instance to the current World, with optional priority.
 
-    Add a Processor instance to the world (subclass of
-    :py:class:`esper.Processor`), with optional priority.
-
-    When the :py:func:`esper.process` function is called,
-    Processors with higher priority will be called first.
+    If priority is not provided, it defaults to ``0``. When the :py:func:`esper.process`
+    function is called, Processors with higher priority will be called first. Processors
+    of the same priority, for instance the default of ``0``, will be called in
+    whichever order they are added.
     """
-    processor_instance.priority = priority or processor_instance.priority
+    processor_instance._priority = priority
     _processors.append(processor_instance)
-    _processors.sort(key=lambda proc: proc.priority, reverse=True)
+    _processors.sort(key=lambda proc: proc._priority, reverse=True)
     _processors_dict[type(processor_instance)] = processor_instance
 
 
@@ -357,6 +358,7 @@ def delete_entity(entity: int, immediate: bool = False) -> None:
     Raises a KeyError if the given entity does not exist in the database.
     """
     if immediate:
+        _dead_entities.discard(entity)
         entity_comps = _entities[entity]
         for component_type in entity_comps:
             comp_set = _components[component_type]
@@ -616,7 +618,9 @@ def try_components(entity: int, __c1: type[_C], __c2: type[_C2], __c3: type[_C3]
 
 
 @_overload
-def try_components(entity: int, __c1: type[_C], __c2: type[_C2], __c3: type[_C3], __c4: type[_C4]) -> tuple[_C, _C2, _C3, _C4] | None:
+def try_components(
+    entity: int, __c1: type[_C], __c2: type[_C2], __c3: type[_C3], __c4: type[_C4]
+) -> tuple[_C, _C2, _C3, _C4] | None:
     ...
 
 
